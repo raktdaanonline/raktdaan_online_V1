@@ -17,6 +17,33 @@ const getHospitalFrontendUrl = () => {
 };
 
 // =========================================================================
+// 0. GET HOSPITAL DASHBOARD STATS
+// GET /api/admin/hospitals/stats
+// =========================================================================
+router.get("/stats", verifyToken, async (req, res) => {
+  try {
+    const [total, approved, pending, rejected, invited] = await Promise.all([
+      Hospital.countDocuments(),
+      Hospital.countDocuments({ status: "APPROVED" }),
+      Hospital.countDocuments({ status: "PENDING" }),
+      Hospital.countDocuments({ status: "REJECTED" }),
+      InvitedHospital.countDocuments({
+        invitationStatus: "INVITED",
+        invitationExpiresAt: { $gt: new Date() },
+      }),
+    ]);
+
+    return res.json({
+      success: true,
+      stats: { total, approved, pending, rejected, invited },
+    });
+  } catch (error) {
+    console.error("Error fetching hospital stats:", error);
+    return res.status(500).json({ success: false, message: "Server error", error: error.message });
+  }
+});
+
+// =========================================================================
 // 1. SEND HOSPITAL INVITATION
 // POST /api/admin/hospitals/invite
 // =========================================================================

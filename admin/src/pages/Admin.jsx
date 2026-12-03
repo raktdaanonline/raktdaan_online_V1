@@ -20,6 +20,7 @@ import donorService from "../services/donorService";
 import { QRCodeCanvas } from "qrcode.react";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
+import { Hospital } from "lucide-react";
 // CSS migrated to Tailwind
 
 
@@ -107,6 +108,15 @@ const Admin = () => {
   });
   const [cityDistribution, setCityDistribution] = useState([]);
   const [loadingBloodBankStats, setLoadingBloodBankStats] = useState(false);
+
+  // --- Hospitals Dashboard States ---
+  const [hospitalStats, setHospitalStats] = useState({
+    total: 0,
+    approved: 0,
+    pending: 0,
+    rejected: 0,
+    invited: 0,
+  });
 
   // Donor Edit states
   const [editDonorId, setEditDonorId] = useState(null);
@@ -251,6 +261,7 @@ const Admin = () => {
     fetchBloodRequests();
     fetchTotalUsers();
     fetchBloodBankStats();
+    fetchHospitalStats();
   }, []);
 
   const [timeTicker, setTimeTicker] = useState(Date.now());
@@ -304,9 +315,21 @@ const Admin = () => {
     }
   };
 
+  const fetchHospitalStats = async () => {
+    try {
+      const res = await adminService.getHospitalStats();
+      if (res && res.success && res.stats) {
+        setHospitalStats(res.stats);
+      }
+    } catch (err) {
+      console.error("Failed to load hospital stats in Admin:", err);
+    }
+  };
+
   useEffect(() => {
     if (currentView === "dashboard") {
       fetchBloodBankStats();
+      fetchHospitalStats();
     }
   }, [currentView]);
 
@@ -1320,8 +1343,8 @@ const Admin = () => {
         }
         .stats-grid {
           display: grid;
-          grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-          gap: 1.5rem;
+          grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+          gap: 1.25rem;
           padding: 2rem;
         }
         .stat-card {
@@ -1814,6 +1837,23 @@ const Admin = () => {
                   <span className="stat-value">{bloodBankStats.total || 0}</span>
                   <span className="stat-trend up" style={{ color: "#16a34a", fontSize: "0.75rem", fontWeight: 700 }}>
                     {bloodBankStats.active || 0} Active • {bloodBankStats.pending || 0} Pending
+                  </span>
+                </div>
+              </div>
+
+              <div
+                className="stat-card"
+                onClick={() => setCurrentView("hospital-requests")}
+                style={{ cursor: "pointer" }}
+              >
+                <div className="stat-icon-container" style={{ backgroundColor: "#eef2ff", color: "#4f46e5" }}>
+                  <Hospital size={24} />
+                </div>
+                <div className="stat-details">
+                  <span className="stat-label">Registered Hospitals</span>
+                  <span className="stat-value">{hospitalStats.total || 0}</span>
+                  <span className="stat-trend up" style={{ color: "#16a34a", fontSize: "0.75rem", fontWeight: 700 }}>
+                    {hospitalStats.approved || 0} Approved • {hospitalStats.pending || 0} Pending
                   </span>
                 </div>
               </div>

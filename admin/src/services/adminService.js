@@ -189,6 +189,10 @@ const adminService = {
   },
 
   // Hospital Invitation & Approval System
+  getHospitalStats: async () => {
+    const res = await api.get("/admin/hospitals/stats");
+    return res.data;
+  },
   inviteHospital: async (data) => {
     const res = await api.post("/admin/hospitals/invite", data);
     return res.data;
