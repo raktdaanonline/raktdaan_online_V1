@@ -26,6 +26,7 @@ import {
 import { COLORS } from './Colors';
 import { PageBackground } from './PageBackground';
 import { useAppTheme } from './ThemeContext';
+import { useKeyboardBottomPadding } from '../hooks/useKeyboardBottomPadding';
 
 const BLOOD_GROUPS = ['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'];
 const GENDERS = ['Male', 'Female', 'Other'];
@@ -106,6 +107,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
   const [editForm, setEditForm] = useState<any>({});
   const [isSaving, setIsSaving] = useState(false);
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
+  const keyboardPadding = useKeyboardBottomPadding();
   
   const [showLastDonationDatePicker, setShowLastDonationDatePicker] = useState(false);
 
@@ -293,7 +295,11 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
     if (otpStep === 'pending') {
       return (
         <PageBackground variant="profile">
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+          <ScrollView
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={[styles.scrollContent, { paddingBottom: 120 + keyboardPadding }]}
+        >
             {/* OTP Header */}
             <Animated.View style={[styles.headerContainer, { opacity: fadeAnim, transform: [{ translateY: slideAnim }] }]}>
               <View style={[styles.iconCircle, { backgroundColor: 'rgba(229,9,20,0.1)', borderWidth: 2, borderColor: '#E50914' }]}>
@@ -428,7 +434,11 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
     // ── DEFAULT: Mobile + registration form ───────────────────
     return (
       <PageBackground variant="profile">
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={[styles.scrollContent, { paddingBottom: 120 + keyboardPadding }]}
+        >
           
           {/* Header */}
           <Animated.View style={[styles.headerContainer, { opacity: fadeAnim, transform: [{ translateY: slideAnim }] }]}>
@@ -553,7 +563,11 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
           <View style={{ width: 40 }} />
         </View>
 
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContentProfile}>
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={[styles.scrollContentProfile, { paddingBottom: 120 + keyboardPadding }]}
+        >
           <Animated.View style={[{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }]}>
             
             <EditableInput label="Full Name" icon={User} value={editForm.name} onChange={(t: string) => setEditForm({...editForm, name: t})} />

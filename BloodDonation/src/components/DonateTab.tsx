@@ -28,6 +28,7 @@ import {
 import { COLORS } from './Colors';
 import { PageBackground } from './PageBackground';
 import { useAppTheme } from './ThemeContext';
+import { useKeyboardBottomPadding } from '../hooks/useKeyboardBottomPadding';
 
 const BLOOD_GROUPS = ['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'];
 
@@ -62,6 +63,7 @@ export const DonateTab: React.FC<DonateTabProps> = ({
   setUser,
 }) => {
   const { isLightTheme } = useAppTheme();
+  const keyboardPadding = useKeyboardBottomPadding();
   const [converting, setConverting] = React.useState(false);
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(30)).current;
@@ -258,7 +260,11 @@ export const DonateTab: React.FC<DonateTabProps> = ({
   if (token && isRequester) {
     return (
       <PageBackground variant="profile">
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+        <ScrollView
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: 120 + keyboardPadding }]}
+      >
           <Animated.View style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }}>
             <Text style={[styles.pageTitle, lightText]}>Become a Donor</Text>
             <Text style={[styles.pageSubtitle, mutedText]}>Upgrade your account to start saving lives.</Text>
@@ -315,7 +321,11 @@ export const DonateTab: React.FC<DonateTabProps> = ({
 
   return (
     <PageBackground variant="profile">
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: 120 + keyboardPadding }]}
+      >
         
         <Animated.View style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }}>
           <Text style={[styles.pageTitle, lightText]}>Become a Donor</Text>

@@ -35,6 +35,7 @@ import { healthApi } from '../services/api';
 import { generateClientHealthSuggestion } from '../services/healthEngine';
 import * as DocumentPicker from '@react-native-documents/picker';
 import { useAppTheme } from './ThemeContext';
+import { useKeyboardBottomPadding } from '../hooks/useKeyboardBottomPadding';
 
 const { width } = Dimensions.get('window');
 
@@ -98,6 +99,7 @@ const initialHealthForm = {
 
 export const HealthDetailsScreen = ({ navigation, user, token }: any) => {
   const { isLightTheme } = useAppTheme();
+  const keyboardPadding = useKeyboardBottomPadding();
   const [formData, setFormData] = useState(initialHealthForm);
   const [aiSuggestion, setAiSuggestion] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -441,7 +443,12 @@ export const HealthDetailsScreen = ({ navigation, user, token }: any) => {
           </TouchableOpacity>
         </Animated.View>
 
-        <ScrollView ref={scrollViewRef} showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+        <ScrollView
+          ref={scrollViewRef}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={[styles.scrollContent, { paddingBottom: 40 + keyboardPadding }]}
+        >
           
           {/* Progress Bar */}
           <View style={styles.progressContainer}>

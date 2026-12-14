@@ -22,6 +22,7 @@ import {
   Activity,
   Heart,
   Menu,
+  Siren,
 } from 'lucide-react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -197,6 +198,14 @@ export const RequesterDashboardScreen = ({ user, myRequests, onRefresh: parentOn
               <PlusCircle color={isLightTheme ? '#FFFFFF' : '#FFF'} size={16} style={{marginRight: 6}}/>
               <Text style={styles.heroButtonText}>Create Blood Request</Text>
             </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => setActiveTab('EmergencyAccident')}
+              activeOpacity={0.85}
+              style={styles.heroEmergencyFab}
+            >
+              <Siren size={16} color="#FFF" />
+              <Text style={styles.heroEmergencyFabText}>Emergency</Text>
+            </TouchableOpacity>
           </LinearGradient>
         </Animated.View>
 
@@ -308,7 +317,33 @@ const styles = StyleSheet.create({
     marginHorizontal: 20, marginBottom: 24, borderRadius: 18, overflow: 'hidden'
   },
   quoteGradient: {
-    padding: 20, position: 'relative', justifyContent: 'center', overflow: 'hidden'
+    padding: 20, paddingBottom: 56, position: 'relative', justifyContent: 'center', overflow: 'hidden'
+  },
+  heroEmergencyFab: {
+    position: 'absolute',
+    right: 14,
+    bottom: 12,
+    zIndex: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#DC2626',
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 999,
+    borderWidth: 1.5,
+    borderColor: 'rgba(255,255,255,0.45)',
+    shadowColor: '#EF4444',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.6,
+    shadowRadius: 8,
+    elevation: 8,
+  },
+  heroEmergencyFabText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '800',
+    letterSpacing: 0.4,
   },
   quoteIcon: {
     position: 'absolute', top: -10, right: -10,

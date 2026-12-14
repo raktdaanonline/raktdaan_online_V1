@@ -357,6 +357,19 @@ export const bloodBankApi = {
 
 // ── EMERGENCY ACCIDENT SOS ───────────────────────────────
 export const emergencyApi = {
+  getAlerts: () => apiFetch('/api/emergency-alerts'),
+
+  getMyAlerts: (params: { userId?: string; mobile?: string; alertIds?: string[] }) => {
+    const qs = new URLSearchParams();
+    if (params.userId) qs.set('userId', params.userId);
+    if (params.mobile) qs.set('mobile', params.mobile);
+    if (params.alertIds && params.alertIds.length > 0) {
+      qs.set('alertIds', params.alertIds.join(','));
+    }
+    const q = qs.toString();
+    return apiFetch(`/api/emergency-alerts/my-alerts${q ? `?${q}` : ''}`);
+  },
+
   uploadPhoto: (formData: FormData) =>
     apiFetch('/api/emergency-alerts/upload-photo', {
       method: 'POST',
@@ -374,6 +387,7 @@ export const emergencyApi = {
     description?: string;
     reportedBy?: string;
     contact?: string;
+    reporterUserId?: string;
     source?: string;
   }) =>
     apiFetch('/api/emergency-alerts', {

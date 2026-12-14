@@ -16,6 +16,7 @@ import { X, UserPlus, Calendar, MapPin } from 'lucide-react-native';
 import { COLORS } from './Colors';
 import { publicApi } from '../services/api';
 import { useAppTheme } from './ThemeContext';
+import { useKeyboardBottomPadding } from '../hooks/useKeyboardBottomPadding';
 
 interface OrganizerEnquiryModalProps {
   visible: boolean;
@@ -27,6 +28,7 @@ export const OrganizerEnquiryModal: React.FC<OrganizerEnquiryModalProps> = ({
   onClose,
 }) => {
   const { isLightTheme } = useAppTheme();
+  const keyboardPadding = useKeyboardBottomPadding();
   const [form, setForm] = useState({
     organizerName: '',
     email: '',
@@ -126,8 +128,9 @@ export const OrganizerEnquiryModal: React.FC<OrganizerEnquiryModalProps> = ({
           </View>
 
           <ScrollView
+            keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
-            contentContainerStyle={styles.scrollContent}
+            contentContainerStyle={[styles.scrollContent, { paddingBottom: 24 + keyboardPadding }]}
           >
             {/* Organizer info */}
             <SectionLabel>Organizer Details</SectionLabel>
@@ -274,6 +277,7 @@ export const OrganizerEnquiryModal: React.FC<OrganizerEnquiryModalProps> = ({
 
 const SectionLabel: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { isLightTheme } = useAppTheme();
+  const keyboardPadding = useKeyboardBottomPadding();
   return (
     <View style={styles.sectionLabelRow}>
       <View style={[styles.sectionLine, isLightTheme && styles.sectionLineLight]} />
@@ -285,6 +289,7 @@ const SectionLabel: React.FC<{ children: React.ReactNode }> = ({ children }) => 
 
 const FormLabel: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { isLightTheme } = useAppTheme();
+  const keyboardPadding = useKeyboardBottomPadding();
   return <Text style={[styles.formLabel, isLightTheme && styles.textMutedLight]}>{children}</Text>;
 };
 

@@ -12,6 +12,7 @@ import {
 import { X, Calendar, Droplet } from 'lucide-react-native';
 import { COLORS } from './Colors';
 import { useAppTheme } from './ThemeContext';
+import { useKeyboardBottomPadding } from '../hooks/useKeyboardBottomPadding';
 
 const BLOOD_GROUPS = ['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'];
 const TIME_SLOTS = ['9:00 AM', '10:00 AM', '11:00 AM', '12:00 PM', '2:00 PM', '3:00 PM', '4:00 PM'];
@@ -45,6 +46,7 @@ export const CampRegisterModal: React.FC<CampRegisterModalProps> = ({
   handleCampRegistration,
 }) => {
   const { isLightTheme } = useAppTheme();
+  const keyboardPadding = useKeyboardBottomPadding();
   return (
     <Modal
       visible={!!selectedCampForReg}
@@ -76,8 +78,9 @@ export const CampRegisterModal: React.FC<CampRegisterModalProps> = ({
           </View>
 
           <ScrollView
+            keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
-            contentContainerStyle={styles.scrollContent}
+            contentContainerStyle={[styles.scrollContent, { paddingBottom: 24 + keyboardPadding }]}
           >
             {/* Name */}
             <FormLabel>Full Name *</FormLabel>
@@ -181,6 +184,7 @@ export const CampRegisterModal: React.FC<CampRegisterModalProps> = ({
 
 const FormLabel: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { isLightTheme } = useAppTheme();
+  const keyboardPadding = useKeyboardBottomPadding();
   return <Text style={[styles.formLabel, isLightTheme && styles.textMutedLight]}>{children}</Text>;
 };
 

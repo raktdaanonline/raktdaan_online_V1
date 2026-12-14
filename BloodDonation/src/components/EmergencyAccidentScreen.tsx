@@ -15,6 +15,7 @@ import {
   PermissionsAndroid,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import Geolocation from '@react-native-community/geolocation';
 import { launchCamera, launchImageLibrary, Asset } from 'react-native-image-picker';
 import {
@@ -30,11 +31,13 @@ import {
   Image as ImageIcon,
   AlertTriangle,
   X,
+  Clock,
 } from 'lucide-react-native';
 import { PageBackground } from './PageBackground';
 import { COLORS } from './Colors';
 import { useAppTheme } from './ThemeContext';
 import { emergencyApi } from '../services/api';
+import { useKeyboardBottomPadding } from '../hooks/useKeyboardBottomPadding';
 
 const BLOOD_GROUPS = ['Any', 'O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'];
 
@@ -61,6 +64,7 @@ export const EmergencyAccidentScreen: React.FC<EmergencyAccidentScreenProps> = (
 }) => {
   const insets = useSafeAreaInsets();
   const { isLightTheme } = useAppTheme();
+  const keyboardPadding = useKeyboardBottomPadding();
 
   const lightText = isLightTheme ? styles.textDark : null;
   const mutedText = isLightTheme ? styles.textMutedLight : null;
@@ -87,6 +91,11 @@ export const EmergencyAccidentScreen: React.FC<EmergencyAccidentScreenProps> = (
   const [showSuccessPopup, setShowSuccessPopup] = useState(false);
   const [hospitals, setHospitals] = useState<NearbyHospital[]>([]);
   const [loadingHospitals, setLoadingHospitals] = useState(false);
+
+  // Previous emergency requests list (10 per page + Load More)
+  const [previousAlerts, setPreviousAlerts] = useState<any[]>([]);
+  const [loadingAlerts, setLoadingAlerts] = useState(false);
+  const [visibleAlertsCount, setVisibleAlertsCount] = useState(10);
 
   const requestLocationPermission = async (): Promise<boolean> => {
     if (Platform.OS !== 'android') return true;
@@ -172,9 +181,59 @@ export const EmergencyAccidentScreen: React.FC<EmergencyAccidentScreenProps> = (
     );
   }, []);
 
+  const fetchPreviousAlerts = useCallback(async () => {
+    setLoadingAlerts(true);
+    try {
+      let storedIds: string[] = [];
+      try {
+        const raw = await AsyncStorage.getItem('myEmergencyAlertIds');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) storedIds = parsed;
+        }
+      } catch {}
+
+      const effectiveMobile = user?.mobile || contact.trim();
+      if (!user?._id && !effectiveMobile && storedIds.length === 0) {
+        setPreviousAlerts([]);
+        return;
+      }
+
+      try {
+        const res = await emergencyApi.getMyAlerts({
+          userId: user?._id,
+          mobile: effectiveMobile || undefined,
+          alertIds: storedIds,
+        });
+        if (res?.success && Array.isArray(res.data)) {
+          setPreviousAlerts(res.data);
+          return;
+        }
+      } catch {
+        // Fallback if backend does not yet have /api/emergency-alerts/my-alerts
+        const allRes = await emergencyApi.getAlerts();
+        if (allRes?.success && Array.isArray(allRes.data)) {
+          const cleanMob = String(effectiveMobile || '').replace(/\D/g, '').slice(-10);
+          const filtered = allRes.data.filter((item: any) => {
+            if (user?._id && item.reporterUserId === user._id) return true;
+            if (cleanMob.length === 10 && String(item.contact || '').replace(/\D/g, '').endsWith(cleanMob)) return true;
+            if (item.alertId && storedIds.includes(item.alertId)) return true;
+            return false;
+          });
+          setPreviousAlerts(filtered);
+        }
+      }
+    } catch (err) {
+      console.warn('Could not fetch previous emergency alerts:', err);
+    } finally {
+      setLoadingAlerts(false);
+    }
+  }, [user?._id, user?.mobile, contact]);
+
   useEffect(() => {
     fetchCurrentLocation();
-  }, [fetchCurrentLocation]);
+    fetchPreviousAlerts();
+  }, [fetchCurrentLocation, fetchPreviousAlerts]);
 
   const handleTakePhoto = async () => {
     const hasCam = await requestCameraPermission();
@@ -276,10 +335,24 @@ export const EmergencyAccidentScreen: React.FC<EmergencyAccidentScreenProps> = (
         description: description.trim() || 'Accident emergency reported via mobile SOS',
         reportedBy: user?.name || 'Mobile Citizen Bystander',
         contact: contact.trim() || user?.mobile || 'Mobile SOS Relay',
+        reporterUserId: user?._id,
         source: 'mobile',
       });
 
       setSubmittedAlertId(alertRes?.data?.alertId || 'SOS-SUBMITTED');
+      if (alertRes?.data?.alertId) {
+        try {
+          const raw = await AsyncStorage.getItem('myEmergencyAlertIds');
+          const existing: string[] = raw ? JSON.parse(raw) : [];
+          if (!existing.includes(alertRes.data.alertId)) {
+            await AsyncStorage.setItem(
+              'myEmergencyAlertIds',
+              JSON.stringify([alertRes.data.alertId, ...existing])
+            );
+          }
+        } catch {}
+      }
+      fetchPreviousAlerts();
 
       // 3. Fetch all hospitals within 5 km
       setLoadingHospitals(true);
@@ -319,8 +392,9 @@ export const EmergencyAccidentScreen: React.FC<EmergencyAccidentScreenProps> = (
       </View>
 
       <ScrollView
+        keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: Math.max(insets.bottom, 16) + 120 }]}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: Math.max(insets.bottom, 16) + 120 + keyboardPadding }]}
       >
         {/* Auto Location Card */}
         <View style={[styles.card, lightCard]}>
@@ -396,24 +470,27 @@ export const EmergencyAccidentScreen: React.FC<EmergencyAccidentScreenProps> = (
           <Text style={[styles.cardTitle, lightText, { marginBottom: 10 }]}>Emergency Details (Optional)</Text>
 
           <Text style={[styles.inputLabel, mutedText]}>Blood Group Needed (if known)</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12 }}>
-            <View style={styles.chipRow}>
-              {BLOOD_GROUPS.map((bg) => (
-                <TouchableOpacity
-                  key={bg}
-                  onPress={() => setBloodGroup(bg)}
-                  style={[
-                    styles.chip,
-                    isLightTheme && styles.chipLight,
-                    bloodGroup === bg && styles.chipActive,
-                  ]}
-                >
-                  <Text style={[styles.chipText, lightText, bloodGroup === bg && styles.chipTextActive]}>
-                    {bg}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={{ flexGrow: 0, marginBottom: 12 }}
+            contentContainerStyle={styles.chipRow}
+          >
+            {BLOOD_GROUPS.map((bg) => (
+              <TouchableOpacity
+                key={bg}
+                onPress={() => setBloodGroup(bg)}
+                style={[
+                  styles.chip,
+                  isLightTheme && styles.chipLight,
+                  bloodGroup === bg && styles.chipActive,
+                ]}
+              >
+                <Text style={[styles.chipText, lightText, bloodGroup === bg && styles.chipTextActive]}>
+                  {bg}
+                </Text>
+              </TouchableOpacity>
+            ))}
           </ScrollView>
 
           <Text style={[styles.inputLabel, mutedText]}>Your Contact Number</Text>
@@ -515,6 +592,82 @@ export const EmergencyAccidentScreen: React.FC<EmergencyAccidentScreenProps> = (
             )}
           </View>
         )}
+        {/* Previous Emergency Requests (10 at a time + Load More) */}
+        <View style={[styles.card, lightCard, { marginTop: 18 }]}>
+          <View style={styles.cardHeaderRow}>
+            <View style={styles.cardTitleRow}>
+              <Clock size={18} color="#EF4444" />
+              <Text style={[styles.cardTitle, lightText]}>Previous Emergency Requests</Text>
+            </View>
+            <TouchableOpacity onPress={fetchPreviousAlerts} disabled={loadingAlerts} style={styles.refreshBtn}>
+              <RefreshCw size={13} color="#EF4444" />
+              <Text style={styles.refreshBtnText}>{loadingAlerts ? 'Loading...' : 'Refresh'}</Text>
+            </TouchableOpacity>
+          </View>
+
+          {loadingAlerts && previousAlerts.length === 0 ? (
+            <ActivityIndicator size="small" color="#EF4444" style={{ marginVertical: 16 }} />
+          ) : previousAlerts.length === 0 ? (
+            <Text style={[styles.cardHelper, mutedText]}>
+              No previous emergency requests found.
+            </Text>
+          ) : (
+            <>
+              {previousAlerts.slice(0, visibleAlertsCount).map((alertItem: any, idx: number) => {
+                const isResolved = alertItem.status === 'resolved' || alertItem.status === 'stabilized';
+                return (
+                  <View
+                    key={alertItem._id || alertItem.alertId || String(idx)}
+                    style={[styles.hospitalItem, isLightTheme && styles.hospitalItemLight]}
+                  >
+                    <View style={styles.prevAlertRow}>
+                      {Boolean(alertItem.photo) && (
+                        <Image
+                          source={{ uri: alertItem.photo }}
+                          style={styles.prevAlertThumb}
+                          resizeMode="cover"
+                        />
+                      )}
+                      <View style={{ flex: 1 }}>
+                        <View style={styles.prevAlertHeader}>
+                          <Text style={[styles.hospitalName, lightText]} numberOfLines={1}>
+                            {alertItem.alertId || 'SOS Alert'}
+                          </Text>
+                          <View style={[styles.statusBadge, isResolved ? styles.statusBadgeResolved : styles.statusBadgeCritical]}>
+                            <Text style={[styles.statusBadgeText, isResolved ? styles.statusTextResolved : styles.statusTextCritical]}>
+                              {(alertItem.status || 'critical').toUpperCase()}
+                            </Text>
+                          </View>
+                        </View>
+                        <Text style={[styles.hospitalAddr, lightText]} numberOfLines={2}>
+                          {alertItem.title || alertItem.description || 'Accident Emergency'}
+                        </Text>
+                        <Text style={[styles.prevAlertMeta, mutedText]} numberOfLines={2}>
+                          📍 {alertItem.location || 'Location recorded'}
+                        </Text>
+                        <Text style={[styles.prevAlertMeta, mutedText]}>
+                          🩸 {alertItem.bloodGroup || 'Any'}  •  🕒 {alertItem.date || ''} {alertItem.time || ''}
+                        </Text>
+                      </View>
+                    </View>
+                  </View>
+                );
+              })}
+
+              {previousAlerts.length > visibleAlertsCount && (
+                <TouchableOpacity
+                  style={styles.loadMoreBtn}
+                  onPress={() => setVisibleAlertsCount((prev) => prev + 10)}
+                  activeOpacity={0.85}
+                >
+                  <Text style={styles.loadMoreText}>
+                    Load More (Showing {Math.min(visibleAlertsCount, previousAlerts.length)} of {previousAlerts.length})
+                  </Text>
+                </TouchableOpacity>
+              )}
+            </>
+          )}
+        </View>
       </ScrollView>
 
       {/* Request Submitted Popup with 5km Hospital List */}
@@ -737,11 +890,14 @@ const styles = StyleSheet.create({
   },
   retakeBtnText: { color: '#FFF', fontSize: 12, fontWeight: '700' },
   inputLabel: { color: '#9CA3AF', fontSize: 12, fontWeight: '600', marginBottom: 6 },
-  chipRow: { flexDirection: 'row', gap: 8 },
+  chipRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 2 },
   chip: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 20,
+    alignSelf: 'flex-start',
+    height: 32,
+    paddingHorizontal: 14,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderRadius: 16,
     backgroundColor: 'rgba(255,255,255,0.07)',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.12)',
@@ -877,5 +1033,25 @@ const styles = StyleSheet.create({
   modalDoneText: { color: '#FFF', fontSize: 14, fontWeight: '800' },
   textDark: { color: '#111827' },
   textMutedLight: { color: '#6B7280' },
+  prevAlertRow: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
+  prevAlertThumb: { width: 60, height: 60, borderRadius: 10, backgroundColor: '#1F2937' },
+  prevAlertHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  statusBadge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6 },
+  statusBadgeCritical: { backgroundColor: 'rgba(239,68,68,0.16)' },
+  statusBadgeResolved: { backgroundColor: 'rgba(16,185,129,0.16)' },
+  statusBadgeText: { fontSize: 10, fontWeight: '800' },
+  statusTextCritical: { color: '#EF4444' },
+  statusTextResolved: { color: '#10B981' },
+  prevAlertMeta: { color: '#9CA3AF', fontSize: 11, marginTop: 3 },
+  loadMoreBtn: {
+    marginTop: 12,
+    paddingVertical: 11,
+    borderRadius: 10,
+    backgroundColor: 'rgba(239,68,68,0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(239,68,68,0.35)',
+    alignItems: 'center',
+  },
+  loadMoreText: { color: '#EF4444', fontSize: 13, fontWeight: '800' },
 });
 

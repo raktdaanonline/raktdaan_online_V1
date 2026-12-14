@@ -43,13 +43,50 @@ const generateAlertId = () => {
   return `SOS-${year}-${randomNum}`;
 };
 
-// GET all emergency alerts
+// GET all emergency alerts (Admin)
 router.get("/", async (req, res) => {
   try {
     const alerts = await EmergencyAlert.find().sort({ createdAt: -1 });
     res.json({ success: true, count: alerts.length, data: alerts });
   } catch (error) {
     console.error("Error fetching emergency alerts:", error);
+    res.status(500).json({ success: false, message: "Server error", error: error.message });
+  }
+});
+
+// GET emergency alerts for a specific user only (Mobile app)
+router.get("/my-alerts", async (req, res) => {
+  try {
+    const { userId, mobile, alertIds } = req.query;
+    const orConditions = [];
+
+    if (userId && String(userId).trim()) {
+      orConditions.push({ reporterUserId: String(userId).trim() });
+    }
+    if (mobile && String(mobile).trim()) {
+      const cleanMobile = String(mobile).replace(/\D/g, "").slice(-10);
+      if (cleanMobile.length === 10) {
+        orConditions.push({ contact: new RegExp(cleanMobile + "$") });
+      }
+    }
+    if (alertIds && String(alertIds).trim()) {
+      const ids = String(alertIds)
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      if (ids.length > 0) {
+        orConditions.push({ alertId: { $in: ids } });
+      }
+    }
+
+    if (orConditions.length === 0) {
+      return res.json({ success: true, count: 0, data: [] });
+    }
+
+    const alerts = await EmergencyAlert.find({ $or: orConditions }).sort({ createdAt: -1 });
+    res.json({ success: true, count: alerts.length, data: alerts });
+  } catch (error) {
+    console.error("Error fetching user emergency alerts:", error);
     res.status(500).json({ success: false, message: "Server error", error: error.message });
   }
 });
@@ -71,6 +108,7 @@ router.post("/", async (req, res) => {
       description,
       reportedBy,
       contact,
+      reporterUserId,
     } = req.body;
 
     if (!location) {
@@ -99,6 +137,7 @@ router.post("/", async (req, res) => {
       description: description || "",
       reportedBy: reportedBy || "Citizen Bystander",
       contact: contact || "Direct SOS Relay",
+      reporterUserId: reporterUserId || null,
       status: "critical",
       tag: "CRITICAL • 1-CLICK SOS",
       tagColor: "bg-red-100 text-red-800 border-red-200",

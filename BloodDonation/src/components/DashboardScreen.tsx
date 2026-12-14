@@ -36,7 +36,8 @@ import {
   Building2,
   Users,
   ClipboardList,
-  AlertTriangle
+  AlertTriangle,
+  Siren,
 } from 'lucide-react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -363,6 +364,16 @@ export const DashboardScreen = ({ user, myRequests, camps, gallery, onRefresh: p
                 </TouchableOpacity>
               </View>
             </View>
+
+            {/* Floating Emergency SOS Button at Bottom-Right */}
+            <TouchableOpacity
+              onPress={() => navigation?.navigate?.('EmergencyAccident')}
+              activeOpacity={0.85}
+              style={styles.heroEmergencyFab}
+            >
+              <Siren size={16} color="#FFF" />
+              <Text style={styles.heroEmergencyFabText}>Emergency</Text>
+            </TouchableOpacity>
           </LinearGradient>
         </Animated.View>
 
@@ -774,6 +785,8 @@ const styles = StyleSheet.create({
   heroCard: {
     borderRadius: 22,
     padding: 14,
+    paddingBottom: 56,
+    position: 'relative',
     borderWidth: 1,
     borderColor: 'rgba(255,42,53,0.75)',
     overflow: 'hidden',
@@ -782,6 +795,32 @@ const styles = StyleSheet.create({
     shadowRadius: 18,
     shadowOffset: { width: 0, height: 8 },
     elevation: 8,
+  },
+  heroEmergencyFab: {
+    position: 'absolute',
+    right: 14,
+    bottom: 12,
+    zIndex: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#DC2626',
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 999,
+    borderWidth: 1.5,
+    borderColor: 'rgba(255,255,255,0.45)',
+    shadowColor: '#EF4444',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.6,
+    shadowRadius: 8,
+    elevation: 8,
+  },
+  heroEmergencyFabText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '800',
+    letterSpacing: 0.4,
   },
   heroSpark: {
     position: 'absolute',

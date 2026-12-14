@@ -13,6 +13,7 @@ import { Droplet, Lock, MapPin, Clock, HeartPulse, HandHeart } from 'lucide-reac
 import { COLORS } from './Colors';
 import { PageBackground } from './PageBackground';
 import { useAppTheme } from './ThemeContext';
+import { useKeyboardBottomPadding } from '../hooks/useKeyboardBottomPadding';
 
 const BLOOD_GROUPS = ['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'];
 const URGENCY_OPTIONS = [
@@ -80,6 +81,7 @@ export const RequestTab: React.FC<RequestTabProps> = ({
   setAuthMode, authMode,
 }) => {
   const { isLightTheme } = useAppTheme();
+  const keyboardPadding = useKeyboardBottomPadding();
   const lightText = isLightTheme ? styles.textDark : null;
   const mutedText = isLightTheme ? styles.textMutedLight : null;
   const lightCard = isLightTheme ? styles.cardLight : null;
@@ -114,7 +116,11 @@ export const RequestTab: React.FC<RequestTabProps> = ({
   if (!token) {
     return (
       <PageBackground variant="request">
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+        <ScrollView
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: 120 + keyboardPadding }]}
+      >
           <Animated.View style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }}>
             <Text style={[styles.pageTitle, lightText]}>{authMode === 'register' ? 'Create Account' : 'Welcome Back'}</Text>
             <Text style={[styles.pageSubtitle, mutedText]}>
@@ -223,7 +229,11 @@ export const RequestTab: React.FC<RequestTabProps> = ({
 
   return (
     <PageBackground variant="request">
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: 120 + keyboardPadding }]}
+      >
         
         {/* Page title */}
         <Animated.View style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }}>

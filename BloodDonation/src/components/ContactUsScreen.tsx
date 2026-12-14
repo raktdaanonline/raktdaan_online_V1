@@ -24,6 +24,7 @@ import {
 import { useAppTheme } from './ThemeContext';
 import { COLORS } from './Colors';
 import { PageBackground } from './PageBackground';
+import { useKeyboardBottomPadding } from '../hooks/useKeyboardBottomPadding';
 
 interface ContactUsScreenProps {
   onBack: () => void;
@@ -32,6 +33,7 @@ interface ContactUsScreenProps {
 
 export const ContactUsScreen: React.FC<ContactUsScreenProps> = ({ onBack, user }) => {
   const { isLightTheme } = useAppTheme();
+  const keyboardPadding = useKeyboardBottomPadding();
   
   const [name, setName] = useState(user?.name || '');
   const [email, setEmail] = useState(user?.email || '');
@@ -46,7 +48,8 @@ export const ContactUsScreen: React.FC<ContactUsScreenProps> = ({ onBack, user }
   const inputBg = isLightTheme ? '#F9FAFB' : 'rgba(255, 255, 255, 0.05)';
   const inputBorder = isLightTheme ? '#E5E7EB' : 'rgba(255, 255, 255, 0.08)';
 
-  const SUPPORT_NUMBER = '9545351234';
+  const SUPPORT_NUMBER = '9923400405';
+  const SUPPORT_EMAIL = 'support@worknai.in';
 
   const handlePhoneCall = () => {
     Linking.openURL(`tel:${SUPPORT_NUMBER}`).catch(() => {
@@ -55,14 +58,27 @@ export const ContactUsScreen: React.FC<ContactUsScreenProps> = ({ onBack, user }
   };
 
   const handleWhatsApp = () => {
-    const text = encodeURIComponent('Hello Raktdaan Online Support Team, I need assistance.');
-    Linking.openURL(`https://wa.me/${SUPPORT_NUMBER.replace('+', '')}?text=${text}`).catch(() => {
+    const text = encodeURIComponent(
+      `Hello Raktdaan Online Support Team,\n\n` +
+      `I need assistance with the Raktdaan Online app.\n\n` +
+      `--- User Details ---\n` +
+      `Name: ${name || user?.name || 'N/A'}\n` +
+      `Mobile: ${phone || user?.mobile || 'N/A'}\n` +
+      `Blood Group: ${user?.bloodGroup || 'N/A'}\n` +
+      `City: ${user?.city || 'N/A'}\n\n` +
+      `Query: ${message.trim() || 'Please assist me with my request.'}`
+    );
+    Linking.openURL(`https://wa.me/91${SUPPORT_NUMBER}?text=${text}`).catch(() => {
       Alert.alert('Error', 'WhatsApp is not installed on this device.');
     });
   };
 
   const handleSMS = () => {
-    const body = encodeURIComponent('Hello Raktdaan Online Support, please help.');
+    const body = encodeURIComponent(
+      `Hello Raktdaan Online Support, I need assistance.\n` +
+      `Name: ${name || user?.name || 'N/A'} | Mobile: ${phone || user?.mobile || 'N/A'}\n` +
+      `Query: ${message.trim() || 'Please contact me.'}`
+    );
     const separator = Platform.OS === 'ios' ? '&' : '?';
     Linking.openURL(`sms:${SUPPORT_NUMBER}${separator}body=${body}`).catch(() => {
       Alert.alert('Error', 'Unable to open SMS app on this device.');
@@ -96,16 +112,26 @@ export const ContactUsScreen: React.FC<ContactUsScreenProps> = ({ onBack, user }
   const handleSubmit = () => {
     if (!validateForm()) return;
 
-    const emailSubject = encodeURIComponent('Contact Form Support Request - Raktdaan Online');
+    const emailSubject = encodeURIComponent(`Support Request - Raktdaan Online (${name.trim()})`);
     const emailBody = encodeURIComponent(
-      `Name: ${name}\nPhone: ${phone || 'N/A'}\nEmail: ${email}\n\nMessage:\n${message}`
+      `Hello Raktdaan Online Support Team,\n\n` +
+      `I would like to request support with the following details:\n\n` +
+      `--- User Details ---\n` +
+      `Name: ${name.trim()}\n` +
+      `Phone: ${phone.trim() || 'N/A'}\n` +
+      `Email: ${email.trim()}\n` +
+      `Blood Group: ${user?.bloodGroup || 'N/A'}\n` +
+      `City: ${user?.city || 'N/A'}\n\n` +
+      `--- Support Message ---\n` +
+      `${message.trim()}\n\n` +
+      `Sent from Raktdaan Online Mobile App`
     );
-    
-    const mailtoUrl = `mailto:worknaitechnologies@gmail.com?subject=${emailSubject}&body=${emailBody}`;
+
+    const mailtoUrl = `mailto:${SUPPORT_EMAIL}?subject=${emailSubject}&body=${emailBody}`;
 
     Linking.openURL(mailtoUrl)
       .then(() => {
-        Alert.alert('Success', 'Redirected to your email client. Please send the composed email.');
+        Alert.alert('Success', `Redirected to your email client to send to ${SUPPORT_EMAIL}.`);
         setMessage('');
       })
       .catch(() => {
@@ -128,7 +154,11 @@ export const ContactUsScreen: React.FC<ContactUsScreenProps> = ({ onBack, user }
           <View style={{ width: 40 }} />
         </View>
 
-        <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={[styles.scrollContent, { paddingBottom: 40 + keyboardPadding }]}
+          showsVerticalScrollIndicator={false}
+        >
           
           <Text style={[styles.sectionSubtitle, mutedText]}>
             Get in touch with us. We are here to support you 24/7.
@@ -163,6 +193,9 @@ export const ContactUsScreen: React.FC<ContactUsScreenProps> = ({ onBack, user }
           {/* Contact Form */}
           <View style={[styles.formCard, lightCard]}>
             <Text style={[styles.formTitle, lightText]}>Send Message</Text>
+            <Text style={[{ fontSize: 12, marginTop: -10, marginBottom: 14, color: '#9CA3AF' }, mutedText]}>
+              Support Email: {SUPPORT_EMAIL}  •  Helpline: {SUPPORT_NUMBER}
+            </Text>
 
             {/* Name Input */}
             <View style={styles.inputContainer}>

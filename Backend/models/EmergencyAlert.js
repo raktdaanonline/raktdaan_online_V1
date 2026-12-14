@@ -9,6 +9,7 @@ const emergencyAlertSchema = new mongoose.Schema(
     longitude: { type: Number },
     address: { type: String, default: "" },
     source: { type: String, default: "web" },
+    reporterUserId: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
     photo: { type: String },
     photoName: { type: String },
     date: { type: String },
