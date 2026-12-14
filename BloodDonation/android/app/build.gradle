@@ -78,6 +78,11 @@ android {
     compileSdk rootProject.ext.compileSdkVersion
 
     namespace "com.blooddonation"
+    externalNativeBuild {
+        cmake {
+            buildStagingDirectory file("C:/bd_cxx")
+        }
+    }
     defaultConfig {
         applicationId "com.blooddonation.online"
         minSdkVersion rootProject.ext.minSdkVersion
