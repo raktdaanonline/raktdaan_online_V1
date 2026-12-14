@@ -1,10 +1,12 @@
 import express from "express";
 import jwt from "jsonwebtoken";
 import bcrypt from "bcrypt";
+import multer from "multer";
 import User from "../models/User.js";
 import Organizer from "../models/Organizer.js";
 import BloodRequest from "../models/BloodRequest.js";
 import { calculateDonationEligibility } from "../utils/badgeCalculator.js";
+import { createCloudinaryStorage } from "../config/cloudinary.js";
 
 const router = express.Router();
 
@@ -561,6 +563,53 @@ router.get("/recipient/profile", verifyToken, requireRole("recipient", "donor"),
       message: "Failed to load recipient profile",
       error: error.message
     });
+  }
+});
+
+const avatarUpload = multer({
+  storage: createCloudinaryStorage("blood_donation/avatars"),
+  limits: { fileSize: 5 * 1024 * 1024 },
+}).single("avatar");
+
+// Upload user avatar (mobile app profile picture)
+router.post("/upload-avatar", verifyToken, (req, res, next) => {
+  avatarUpload(req, res, (err) => {
+    if (err instanceof multer.MulterError) {
+      if (err.code === "LIMIT_FILE_SIZE") {
+        return res.status(400).json({ success: false, message: "Image size must be less than 5MB" });
+      }
+      return res.status(400).json({ success: false, message: err.message });
+    }
+    if (err) {
+      return res.status(400).json({ success: false, message: err.message });
+    }
+    next();
+  });
+}, async (req, res) => {
+  try {
+    if (!req.file || !req.file.path) {
+      return res.status(400).json({ success: false, message: "No avatar image uploaded" });
+    }
+
+    const user = await User.findByIdAndUpdate(
+      req.user.id,
+      { avatar: req.file.path },
+      { new: true }
+    ).select("-__v");
+
+    if (!user) {
+      return res.status(404).json({ success: false, message: "User not found" });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Profile picture updated successfully",
+      avatarUrl: req.file.path,
+      user,
+    });
+  } catch (error) {
+    console.error("Avatar upload error:", error);
+    return res.status(500).json({ success: false, message: "Failed to upload avatar" });
   }
 });
 

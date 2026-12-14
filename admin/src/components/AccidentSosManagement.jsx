@@ -107,6 +107,10 @@ export default function AccidentSosManagement() {
       traumaAlerts: alert.traumaAlerts || "Trauma Centers Alerted",
       verified: alert.verified ?? true,
       description: alert.description || "",
+      latitude: alert.latitude,
+      longitude: alert.longitude,
+      address: alert.address || "",
+      source: alert.source || "web",
     };
   });
 
@@ -705,6 +709,17 @@ export default function AccidentSosManagement() {
                 <MapPin className="w-3 h-3 text-red-600 shrink-0" />
                 <span>{selectedIncident.location}</span>
               </p>
+              {selectedIncident.latitude != null && selectedIncident.longitude != null && (
+                <a
+                  href={`https://www.google.com/maps?q=${selectedIncident.latitude},${selectedIncident.longitude}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 hover:text-blue-800 underline"
+                >
+                  <MapPin className="w-3 h-3" />
+                  Open Exact GPS in Google Maps ({selectedIncident.latitude.toFixed(5)}, {selectedIncident.longitude.toFixed(5)})
+                </a>
+              )}
               <p className="text-slate-500">👤 Reported by: {selectedIncident.reportedBy} ({selectedIncident.contact})</p>
               
               {selectedIncident.description && (

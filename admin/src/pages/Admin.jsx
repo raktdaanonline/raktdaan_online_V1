@@ -1599,6 +1599,13 @@ const Admin = () => {
           >
             <span className="menu-item-icon">📊</span> <span className="menu-item-text">Dashboard</span>
           </button>
+          <button
+            className={`menu-item ${currentView === "emergency-sos" ? "active" : ""}`}
+            onClick={() => setCurrentView("emergency-sos")}
+            title="Emergency Requests"
+          >
+            <span className="menu-item-icon">🚨</span> <span className="menu-item-text">Emergency Requests</span>
+          </button>
         </div>
 
         <div className="menu-section">

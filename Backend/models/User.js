@@ -82,6 +82,7 @@ const userSchema = new mongoose.Schema({
   },
   emergencyContactName: { type: String },
   emergencyContactNumber: { type: String },
+  avatar: { type: String },
   profileCompleted: { type: Boolean, default: false },
   locationAdded: { type: Boolean, default: false },
 

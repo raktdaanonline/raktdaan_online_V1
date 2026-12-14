@@ -17,6 +17,8 @@ router.post("/detect", async (req, res) => {
     let country = "";
     let state = "";
     let city = "";
+    let area = "";
+    let formattedAddress = "";
 
     // 1. Try Google Maps Geocoding API if key is present
     const googleKey = process.env.GOOGLE_PLACES_API_KEY;
@@ -27,6 +29,7 @@ router.post("/detect", async (req, res) => {
         );
 
         if (response.data && response.data.results && response.data.results.length > 0) {
+          formattedAddress = response.data.results[0].formatted_address || "";
           const addressComponents = response.data.results[0].address_components;
 
           addressComponents.forEach((component) => {
@@ -36,6 +39,9 @@ router.post("/detect", async (req, res) => {
             }
             if (types.includes("administrative_area_level_1")) {
               state = component.long_name;
+            }
+            if (types.includes("sublocality") || types.includes("neighborhood") || types.includes("route")) {
+              if (!area) area = component.long_name;
             }
             if (types.includes("locality") || types.includes("administrative_area_level_2") || types.includes("sublocality")) {
               if (!city) city = component.long_name;
@@ -61,6 +67,8 @@ router.post("/detect", async (req, res) => {
 
         if (response.data && response.data.address) {
           const address = response.data.address;
+          formattedAddress = response.data.display_name || formattedAddress;
+          area = area || address.road || address.neighbourhood || address.suburb || "";
           country = address.country || "";
           state = address.state || address.region || "";
           city = address.city || address.town || address.village || address.suburb || address.county || "";
@@ -83,7 +91,9 @@ router.post("/detect", async (req, res) => {
       data: {
         country,
         state,
-        city
+        city,
+        area,
+        formattedAddress
       }
     });
   } catch (error) {

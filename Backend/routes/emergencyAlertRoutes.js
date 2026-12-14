@@ -1,8 +1,40 @@
 import express from "express";
+import multer from "multer";
 import EmergencyAlert from "../models/EmergencyAlert.js";
 import { getIo } from "../socket.js";
+import { createCloudinaryStorage } from "../config/cloudinary.js";
 
 const router = express.Router();
+
+const emergencyPhotoUpload = multer({
+  storage: createCloudinaryStorage("blood_donation/emergency_alerts"),
+  limits: { fileSize: 10 * 1024 * 1024 },
+}).single("photo");
+
+// POST upload accident/emergency photo from mobile app
+router.post("/upload-photo", (req, res, next) => {
+  emergencyPhotoUpload(req, res, (err) => {
+    if (err instanceof multer.MulterError) {
+      if (err.code === "LIMIT_FILE_SIZE") {
+        return res.status(400).json({ success: false, message: "Photo size must be less than 10MB" });
+      }
+      return res.status(400).json({ success: false, message: err.message });
+    }
+    if (err) {
+      return res.status(400).json({ success: false, message: err.message });
+    }
+    next();
+  });
+}, (req, res) => {
+  if (!req.file || !req.file.path) {
+    return res.status(400).json({ success: false, message: "No emergency photo uploaded" });
+  }
+  return res.status(200).json({
+    success: true,
+    photoUrl: req.file.path,
+    photoName: req.file.originalname || req.file.filename || "accident_photo.jpg",
+  });
+});
 
 // Helper to generate Alert ID: SOS-YYYY-RANDOM
 const generateAlertId = () => {
@@ -27,6 +59,10 @@ router.post("/", async (req, res) => {
   try {
     const {
       location,
+      latitude,
+      longitude,
+      address,
+      source,
       photo,
       photoName,
       date,
@@ -51,6 +87,10 @@ router.post("/", async (req, res) => {
       alertId,
       title,
       location,
+      latitude: latitude !== undefined && latitude !== null ? Number(latitude) : undefined,
+      longitude: longitude !== undefined && longitude !== null ? Number(longitude) : undefined,
+      address: address || "",
+      source: source || "web",
       photo: photo || "",
       photoName: photoName || "incident_evidence.jpg",
       date: date || new Date().toISOString().split("T")[0],

@@ -1,4 +1,5 @@
 import express from "express";
+import axios from "axios";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import InvitedHospital from "../models/InvitedHospital.js";
@@ -316,6 +317,178 @@ router.get("/profile", verifyHospitalToken, async (req, res) => {
   } catch (error) {
     console.error("Error fetching hospital profile:", error);
     return res.status(500).json({ success: false, message: "Server error", error: error.message });
+  }
+});
+
+// =========================================================================
+// 5. NEARBY HOSPITALS WITHIN RADIUS (default 5 km, for Mobile Emergency)
+// GET /api/hospital/nearby?lat=...&lng=...&radius=5
+// =========================================================================
+const haversineKm = (lat1, lon1, lat2, lon2) => {
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const R = 6371;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+    Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+};
+
+router.get("/nearby", async (req, res) => {
+  try {
+    const userLat = parseFloat(req.query.lat);
+    const userLng = parseFloat(req.query.lng);
+    const radiusKm = Math.min(Math.max(parseFloat(req.query.radius) || 5, 1), 25);
+
+    if (isNaN(userLat) || isNaN(userLng)) {
+      return res.status(400).json({ success: false, message: "Valid lat and lng are required" });
+    }
+
+    const results = [];
+
+    // 1. Registered APPROVED hospitals from MongoDB
+    const dbHospitals = await Hospital.find({ status: "APPROVED" })
+      .select("hospitalName address location phone")
+      .lean();
+
+    for (const h of dbHospitals) {
+      const hLat = h.location?.latitude;
+      const hLng = h.location?.longitude;
+      if (typeof hLat === "number" && typeof hLng === "number") {
+        const dist = haversineKm(userLat, userLng, hLat, hLng);
+        if (dist <= radiusKm) {
+          results.push({
+            id: String(h._id),
+            name: h.hospitalName,
+            address: h.address || "",
+            latitude: hLat,
+            longitude: hLng,
+            phone: h.phone || "",
+            distanceKm: Number(dist.toFixed(2)),
+            verified: true,
+            source: "registered",
+          });
+        }
+      }
+    }
+
+    // 2. Dynamic external lookup (Nominatim bounded search + optional Google Places in parallel)
+    const latDelta = radiusKm / 111.32;
+    const lngDelta = radiusKm / (111.32 * Math.max(Math.cos((userLat * Math.PI) / 180), 0.1));
+    const minLat = userLat - latDelta;
+    const maxLat = userLat + latDelta;
+    const minLng = userLng - lngDelta;
+    const maxLng = userLng + lngDelta;
+
+    const googleKey = process.env.GOOGLE_PLACES_API_KEY;
+
+    const nominatimPromise = axios.get("https://nominatim.openstreetmap.org/search", {
+      params: {
+        q: "hospital",
+        format: "json",
+        bounded: 1,
+        viewbox: `${minLng},${maxLat},${maxLng},${minLat}`,
+        addressdetails: 1,
+        extratags: 1,
+        limit: 30,
+      },
+      headers: { "User-Agent": "RaktdaanOnlineV1/1.0" },
+      timeout: 7000,
+    });
+
+    const googlePromise = googleKey
+      ? axios.get("https://maps.googleapis.com/maps/api/place/nearbysearch/json", {
+          params: {
+            location: `${userLat},${userLng}`,
+            radius: Math.round(radiusKm * 1000),
+            type: "hospital",
+            key: googleKey,
+          },
+          timeout: 5000,
+        })
+      : Promise.resolve(null);
+
+    const [nomSettled, googleSettled] = await Promise.allSettled([nominatimPromise, googlePromise]);
+
+    if (googleSettled.status === "fulfilled" && googleSettled.value?.data?.results) {
+      for (const p of googleSettled.value.data.results) {
+        const pLat = p.geometry?.location?.lat;
+        const pLng = p.geometry?.location?.lng;
+        if (typeof pLat === "number" && typeof pLng === "number") {
+          const dist = haversineKm(userLat, userLng, pLat, pLng);
+          if (dist <= radiusKm) {
+            results.push({
+              id: p.place_id || `${pLat}_${pLng}`,
+              name: p.name,
+              address: p.vicinity || p.formatted_address || "",
+              latitude: pLat,
+              longitude: pLng,
+              phone: "",
+              distanceKm: Number(dist.toFixed(2)),
+              verified: false,
+              source: "google_places",
+            });
+          }
+        }
+      }
+    }
+
+    if (nomSettled.status === "fulfilled" && Array.isArray(nomSettled.value?.data)) {
+      for (const item of nomSettled.value.data) {
+        const elLat = parseFloat(item.lat);
+        const elLng = parseFloat(item.lon);
+        const fullDisplay = item.display_name || "";
+        const name = item.name || fullDisplay.split(",")[0]?.trim();
+        if (!name || isNaN(elLat) || isNaN(elLng)) continue;
+        const dist = haversineKm(userLat, userLng, elLat, elLng);
+        if (dist <= radiusKm) {
+          const addr = item.address || {};
+          const addrParts = [
+            addr.road,
+            addr.suburb || addr.neighbourhood,
+            addr.city || addr.town || addr.state_district,
+          ].filter(Boolean);
+          results.push({
+            id: `osm_${item.place_id}`,
+            name,
+            address: addrParts.join(", ") || fullDisplay.split(",").slice(1, 4).join(",").trim() || "Nearby Hospital",
+            latitude: elLat,
+            longitude: elLng,
+            phone: item.extratags?.phone || item.extratags?.["contact:phone"] || "",
+            distanceKm: Number(dist.toFixed(2)),
+            verified: false,
+            source: "osm_nominatim",
+          });
+        }
+      }
+    }
+
+    // Deduplicate by normalized name + close coordinates, then sort nearest-first
+    const deduped = [];
+    for (const item of results) {
+      const normName = item.name.toLowerCase().replace(/[^a-z0-9]/g, "");
+      const exists = deduped.some(
+        (d) =>
+          d.name.toLowerCase().replace(/[^a-z0-9]/g, "") === normName ||
+          (Math.abs(d.latitude - item.latitude) < 0.0008 &&
+            Math.abs(d.longitude - item.longitude) < 0.0008)
+      );
+      if (!exists) deduped.push(item);
+    }
+
+    deduped.sort((a, b) => a.distanceKm - b.distanceKm);
+
+    return res.json({
+      success: true,
+      radiusKm,
+      count: deduped.length,
+      data: deduped,
+    });
+  } catch (error) {
+    console.error("Error fetching nearby hospitals:", error);
+    return res.status(500).json({ success: false, message: "Server error fetching nearby hospitals" });
   }
 });
 
